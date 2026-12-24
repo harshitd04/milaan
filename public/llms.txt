@@ -1,0 +1,15 @@
+# Milaan
+
+> Reads supplier invoices and checks them against orders, deliveries, GSTR-2B and Indian GST rules.
+
+- [OpenAPI](/openapi.json): the REST endpoints
+- MCP server: POST /api/mcp (streamable HTTP, stateless), tools extract_invoice and check_invoice
+
+## Use
+
+1. POST the raw PDF or image to /api/v1/extract with a provider key in x-deepseek-key, x-openrouter-key or x-openai-key. Files up to 4 MB.
+2. Read documents[].document. Values named in notFoundOnPage may be misread; confirm them.
+3. POST { document, others, gstr2b, ownGstin } to /api/v1/check. No key. Put earlier invoices, purchase orders and delivery notes in others, oldest first.
+4. Each issue has code, level (problem, missing, caution), field (dotted path), message, and amount when money is at stake.
+
+Errors are { "error": string } with a 4xx or 5xx status. Nothing sent is stored.

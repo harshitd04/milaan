@@ -1,0 +1,1196 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Milaan",
+    "version": "1.0.0",
+    "description": "Reads and checks supplier invoices. Nothing sent is stored."
+  },
+  "paths": {
+    "/api/v1/extract": {
+      "post": {
+        "operationId": "extract",
+        "summary": "Read a PDF or image into structured documents",
+        "security": [
+          {
+            "deepseek": []
+          },
+          {
+            "openrouter": []
+          },
+          {
+            "openai": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/pdf": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Documents found, with any value that could not be located on the page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "documents",
+                    "cost"
+                  ],
+                  "properties": {
+                    "documents": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "document",
+                          "notFoundOnPage"
+                        ],
+                        "properties": {
+                          "document": {
+                            "$ref": "#/components/schemas/Document"
+                          },
+                          "notFoundOnPage": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Dotted field paths"
+                          }
+                        }
+                      }
+                    },
+                    "cost": {
+                      "type": "number",
+                      "description": "US dollars spent with the provider"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or rejected key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Provider account out of credit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unreadable file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Provider failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/check": {
+      "post": {
+        "operationId": "check",
+        "summary": "Check an invoice with exact rules. No key, no model",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "document": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "invoice",
+                          "credit_note",
+                          "purchase_order",
+                          "delivery_note",
+                          "other"
+                        ],
+                        "description": "delivery_note includes delivery challans and goods receipts; other means not a business document of these kinds"
+                      },
+                      "pages": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "description": "Page numbers this document occupies"
+                      },
+                      "number": {
+                        "description": "The document's own number",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "date": {
+                        "description": "YYYY-MM-DD",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "dueDate": {
+                        "description": "YYYY-MM-DD, only if a due date is printed",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "poNumber": {
+                        "description": "Purchase order number it refers to; for a purchase order, its own number",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "currency": {
+                        "description": "ISO 4217",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "supplier": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "address": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "gstin": {
+                            "description": "Indian GSTIN exactly as printed, even if it looks wrong. Null for a foreign tax number",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "country": {
+                            "description": "English country name if printed or evident from the address",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      },
+                      "buyer": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "address": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "gstin": {
+                            "description": "Indian GSTIN exactly as printed, even if it looks wrong. Null for a foreign tax number",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "country": {
+                            "description": "English country name if printed or evident from the address",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      },
+                      "placeOfSupply": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "reverseCharge": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "irn": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "udyam": {
+                        "description": "Supplier's Udyam (MSME) registration number",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "bankAccount": {
+                        "description": "Account number only",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "ifsc": {
+                        "description": "IFSC code only",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "lines": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "description": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "hsn": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "quantity": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "unit": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "rate": {
+                              "description": "Price per unit",
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "discount": {
+                              "description": "Discount in money, not percent",
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "taxRate": {
+                              "description": "Total GST or VAT percent; add CGST% and SGST% together",
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "amount": {
+                              "description": "Printed line amount before tax",
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "taxable": {
+                        "description": "Total before tax",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "cgst": {
+                        "description": "Sum across all rates",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "sgst": {
+                        "description": "SGST or UTGST, sum across all rates",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "igst": {
+                        "description": "Sum across all rates; also foreign VAT or sales tax",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "cess": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "otherCharges": {
+                        "description": "Freight, packing, TCS and similar charges not already in the total before tax",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "roundOff": {
+                        "description": "Negative if it reduces the total",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "total": {
+                        "description": "Grand total payable",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "amountInWords": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "description": "The invoice to check, as returned by extract. Absent fields count as not printed"
+                  },
+                  "others": {
+                    "default": [],
+                    "description": "Earlier invoices, purchase orders and delivery notes, oldest first. Enables duplicate, bank-change and order matching",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "invoice",
+                            "credit_note",
+                            "purchase_order",
+                            "delivery_note",
+                            "other"
+                          ],
+                          "description": "delivery_note includes delivery challans and goods receipts; other means not a business document of these kinds"
+                        },
+                        "pages": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "description": "Page numbers this document occupies"
+                        },
+                        "number": {
+                          "description": "The document's own number",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "date": {
+                          "description": "YYYY-MM-DD",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "dueDate": {
+                          "description": "YYYY-MM-DD, only if a due date is printed",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "poNumber": {
+                          "description": "Purchase order number it refers to; for a purchase order, its own number",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "currency": {
+                          "description": "ISO 4217",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "supplier": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "gstin": {
+                              "description": "Indian GSTIN exactly as printed, even if it looks wrong. Null for a foreign tax number",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "description": "English country name if printed or evident from the address",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "buyer": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "address": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "gstin": {
+                              "description": "Indian GSTIN exactly as printed, even if it looks wrong. Null for a foreign tax number",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "country": {
+                              "description": "English country name if printed or evident from the address",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "placeOfSupply": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reverseCharge": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "irn": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "udyam": {
+                          "description": "Supplier's Udyam (MSME) registration number",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "bankAccount": {
+                          "description": "Account number only",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "ifsc": {
+                          "description": "IFSC code only",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "lines": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "description": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "hsn": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "quantity": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "unit": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "rate": {
+                                "description": "Price per unit",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "discount": {
+                                "description": "Discount in money, not percent",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "taxRate": {
+                                "description": "Total GST or VAT percent; add CGST% and SGST% together",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "amount": {
+                                "description": "Printed line amount before tax",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "taxable": {
+                          "description": "Total before tax",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "cgst": {
+                          "description": "Sum across all rates",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "sgst": {
+                          "description": "SGST or UTGST, sum across all rates",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "igst": {
+                          "description": "Sum across all rates; also foreign VAT or sales tax",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "cess": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "otherCharges": {
+                          "description": "Freight, packing, TCS and similar charges not already in the total before tax",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "roundOff": {
+                          "description": "Negative if it reduces the total",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "total": {
+                          "description": "Grand total payable",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "amountInWords": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "gstr2b": {
+                    "description": "GSTR-2B JSON as downloaded from the GST portal"
+                  },
+                  "ownGstin": {
+                    "description": "The buyer's own GSTIN",
+                    "type": "string"
+                  },
+                  "today": {
+                    "description": "YYYY-MM-DD, defaults to today in India",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "document"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok is false when anything is wrong or missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "issues"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Issue"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "deepseek": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-deepseek-key"
+      },
+      "openrouter": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-openrouter-key"
+      },
+      "openai": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-openai-key"
+      }
+    },
+    "schemas": {
+      "Document": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "invoice",
+              "credit_note",
+              "purchase_order",
+              "delivery_note",
+              "other"
+            ],
+            "description": "delivery_note includes delivery challans and goods receipts; other means not a business document of these kinds"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "description": "Page numbers this document occupies"
+          },
+          "number": {
+            "description": "The document's own number",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date": {
+            "description": "YYYY-MM-DD",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dueDate": {
+            "description": "YYYY-MM-DD, only if a due date is printed",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "poNumber": {
+            "description": "Purchase order number it refers to; for a purchase order, its own number",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "description": "ISO 4217",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "supplier": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "gstin": {
+                "description": "Indian GSTIN exactly as printed, even if it looks wrong. Null for a foreign tax number",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "country": {
+                "description": "English country name if printed or evident from the address",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "address",
+              "gstin",
+              "country"
+            ],
+            "description": "The seller; on a purchase order, the vendor being ordered from"
+          },
+          "buyer": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "gstin": {
+                "description": "Indian GSTIN exactly as printed, even if it looks wrong. Null for a foreign tax number",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "country": {
+                "description": "English country name if printed or evident from the address",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "address",
+              "gstin",
+              "country"
+            ],
+            "description": "The customer; on a purchase order, whoever issued it"
+          },
+          "placeOfSupply": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reverseCharge": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "irn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "udyam": {
+            "description": "Supplier's Udyam (MSME) registration number",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bankAccount": {
+            "description": "Account number only",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ifsc": {
+            "description": "IFSC code only",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "hsn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "quantity": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "rate": {
+                  "description": "Price per unit",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "discount": {
+                  "description": "Discount in money, not percent",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "taxRate": {
+                  "description": "Total GST or VAT percent; add CGST% and SGST% together",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "amount": {
+                  "description": "Printed line amount before tax",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "description",
+                "hsn",
+                "quantity",
+                "unit",
+                "rate",
+                "discount",
+                "taxRate",
+                "amount"
+              ]
+            }
+          },
+          "taxable": {
+            "description": "Total before tax",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cgst": {
+            "description": "Sum across all rates",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sgst": {
+            "description": "SGST or UTGST, sum across all rates",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "igst": {
+            "description": "Sum across all rates; also foreign VAT or sales tax",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cess": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "otherCharges": {
+            "description": "Freight, packing, TCS and similar charges not already in the total before tax",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "roundOff": {
+            "description": "Negative if it reduces the total",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "Grand total payable",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "amountInWords": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "pages",
+          "number",
+          "date",
+          "dueDate",
+          "poNumber",
+          "currency",
+          "supplier",
+          "buyer",
+          "placeOfSupply",
+          "reverseCharge",
+          "irn",
+          "udyam",
+          "bankAccount",
+          "ifsc",
+          "lines",
+          "taxable",
+          "cgst",
+          "sgst",
+          "igst",
+          "cess",
+          "otherCharges",
+          "roundOff",
+          "total",
+          "amountInWords"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "Issue": {
+        "type": "object",
+        "required": [
+          "code",
+          "level",
+          "field",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "problem",
+              "missing",
+              "caution"
+            ]
+          },
+          "field": {
+            "type": "string",
+            "description": "Dotted path, such as lines.0.rate"
+          },
+          "also": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Money at stake, in the document's currency"
+          },
+          "ref": {
+            "type": "string",
+            "description": "Which entry of others explains it, such as others[0]"
+          }
+        }
+      }
+    }
+  }
+}

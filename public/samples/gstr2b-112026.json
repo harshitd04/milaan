@@ -1,0 +1,74 @@
+{
+ "chksum": "sample",
+ "data": {
+  "gstin": "29ZZKCK0001A1Z5",
+  "rtnprd": "112026",
+  "version": "1.0",
+  "gendt": "14-12-2026",
+  "docdata": {
+   "b2b": [
+    {
+     "ctin": "29ZZNFN0002B1ZQ",
+     "trdnm": "Nandi Paper Products",
+     "supprd": "112026",
+     "supfildt": "11-12-2026",
+     "inv": [
+      {
+       "inum": "NPP/26-27/0412",
+       "dt": "18-11-2026",
+       "val": 65254,
+       "txval": 55300,
+       "igst": 0,
+       "cgst": 4977,
+       "sgst": 4977,
+       "cess": 0,
+       "pos": "29",
+       "rev": "N",
+       "typ": "R",
+       "itcavl": "Y",
+       "rsn": ""
+      }
+     ]
+    },
+    {
+     "ctin": "36ZZDFD0003C1ZC",
+     "trdnm": "Deccan Packaging Co",
+     "supprd": "112026",
+     "supfildt": "11-12-2026",
+     "inv": [
+      {
+       "inum": "DPC/881",
+       "dt": "28-11-2026",
+       "val": 18174,
+       "txval": 16840,
+       "igst": 1333.7,
+       "cgst": 0,
+       "sgst": 0,
+       "cess": 0,
+       "pos": "29",
+       "rev": "N",
+       "typ": "R",
+       "itcavl": "Y",
+       "rsn": ""
+      },
+      {
+       "inum": "DPC/859",
+       "dt": "14-11-2026",
+       "val": 8190,
+       "txval": 7800,
+       "igst": 390,
+       "cgst": 0,
+       "sgst": 0,
+       "cess": 0,
+       "pos": "29",
+       "rev": "N",
+       "typ": "R",
+       "itcavl": "Y",
+       "rsn": ""
+      }
+     ]
+    }
+   ]
+  }
+ }
+}
